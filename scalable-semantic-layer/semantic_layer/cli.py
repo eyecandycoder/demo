@@ -6,7 +6,9 @@
   python -m semantic_layer.cli describe OTD
   python -m semantic_layer.cli plan '{"metrics":["OTD"],"by":["location.region"]}'
   python -m semantic_layer.cli local-deploy --db demo.db      # load demo data + full pipeline on SQLite
-  python -m semantic_layer.cli ask --db demo.db '{"metrics":["OTD"],"by":["location.region"]}'
+  python -m semantic_layer.cli ask --db demo.db "Why did OTD drop in North in August?"
+  python -m semantic_layer.cli ask --db demo.db "Show on-time delivery by region" --choose "on-time delivery=OTD vs promise"
+  python -m semantic_layer.cli query --db demo.db '{"metrics":["OTD"],"by":["location.region"]}'
 
 Add --include-incoming to treat domains_incoming/ as onboarded.
 """
@@ -56,7 +58,10 @@ def main(argv=None) -> int:
     d = sub.add_parser("describe"); d.add_argument("term")
     p = sub.add_parser("plan"); p.add_argument("request")
     ld = sub.add_parser("local-deploy"); ld.add_argument("--db", default="demo.db")
-    a = sub.add_parser("ask"); a.add_argument("request"); a.add_argument("--db", default="demo.db")
+    a = sub.add_parser("ask"); a.add_argument("question"); a.add_argument("--db", default="demo.db")
+    a.add_argument("--choose", action="append", default=[], help="answer a clarification: 'term=metric'")
+    a.add_argument("--plan", help="skip the planner (step 5) with your own plan JSON")
+    qy = sub.add_parser("query"); qy.add_argument("request"); qy.add_argument("--db", default="demo.db")
     args = ap.parse_args(argv)
 
     model = _model(args)
@@ -109,6 +114,14 @@ def main(argv=None) -> int:
         return 0 if rep.ok else 1
 
     if args.cmd == "ask":
+        from .workflow import Workflow
+        wf = Workflow(model, SqliteRunner(args.db), TableNames(model.platform, "sqlite"))
+        choices = dict(c.split("=", 1) for c in args.choose)
+        ans = wf.answer(args.question, choices, json.loads(args.plan) if args.plan else None)
+        print(ans.trace() + "\n\n" + ans.text)
+        return 0 if ans.status in ("answered", "clarify") else 2
+
+    if args.cmd == "query":
         tools = SemanticTools(model, SqliteRunner(args.db), TableNames(model.platform, "sqlite"))
         out = tools.run_query(json.loads(args.request))
         if "error" in out:

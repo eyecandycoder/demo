@@ -85,6 +85,7 @@ class Measure:
     description: str = ""
     synonyms: list[str] = field(default_factory=list)
     status: str = "draft"
+    drivers: list[str] = field(default_factory=list)   # ontology: metrics that influence this one
 
     kind = "measure"
 
@@ -105,6 +106,7 @@ class DerivedMetric:
     description: str = ""
     synonyms: list[str] = field(default_factory=list)
     status: str = "draft"
+    drivers: list[str] = field(default_factory=list)   # ontology: metrics that influence this one
     concept: str = ""                 # filled in by the loader (concept of the numerator)
 
     kind = "derived"
@@ -162,11 +164,39 @@ class Package:
 
 
 @dataclass
+class BdpTerm:
+    """One entry of the Business Data Portal (BDP) certified dictionary."""
+    term: str
+    metric: str                       # qualified metric, e.g. logistics.otd_pct
+    status: str                       # certified | provisional
+    definition: str
+    steward: str = ""
+
+
+@dataclass
+class BdpAmbiguity:
+    """A business word BDP knows can mean more than one certified metric."""
+    term: str
+    candidates: list[str]
+    question: str
+
+
+@dataclass
+class Bdp:
+    terms: dict[str, BdpTerm] = field(default_factory=dict)          # by qualified metric
+    ambiguous: dict[str, BdpAmbiguity] = field(default_factory=dict)  # by normalised word
+
+    def for_metric(self, qualified: str) -> Optional[BdpTerm]:
+        return self.terms.get(qualified)
+
+
+@dataclass
 class SemanticModel:
     platform: dict
     entities: dict[str, Entity]          # conformed + local
     concepts: dict[str, Concept]         # entity-backed ontology concepts (core + local)
     packages: dict[str, Package]
+    bdp: Bdp = field(default_factory=Bdp)
 
     # ---- lookups -------------------------------------------------------------
     def fact_concepts(self) -> dict[str, FactConcept]:

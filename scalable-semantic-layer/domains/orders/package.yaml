@@ -61,3 +61,6 @@ golden_questions:
   - question: Breakdown of Snacks order units
     request: {metrics: [order_units], breakdown: {of: product.category, member: Snacks}}
     expect: {legs: 1}
+  - question: Demand is ambiguous in BDP, so the agent asks
+    ask: Demand for Snacks by month
+    expect: {status: clarify}

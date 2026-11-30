@@ -15,9 +15,13 @@ sys.path.insert(0, ROOT)
 
 from semantic_layer import SparkRunner, TableNames, load_model
 from semantic_layer.agent_tools import SemanticTools, TOOL_SCHEMAS
+from semantic_layer.knowledge_graph import KnowledgeGraph
+from semantic_layer.workflow import Workflow
 
 model = load_model(ROOT)
-tools = SemanticTools(model, SparkRunner(spark), TableNames(model.platform, "databricks"))
+runner, names = SparkRunner(spark), TableNames(model.platform, "databricks")
+graph = KnowledgeGraph.load(runner, names)
+tools = SemanticTools(model, runner, names, graph=graph)
 SYSTEM_PROMPT = open(f"{ROOT}/skills/core/SKILL.md").read()
 
 def call_llm(system, messages, tools_schema):
@@ -37,10 +41,39 @@ def agent(question, max_steps=8):
     return "Stopped: too many steps."
 
 # COMMAND ----------
-# What the LLM would do for "Why did OTD drop in North in August?" (shown without an LLM):
-for name, args in [
-    ("find_metric", {"term": "OTD"}),
-    ("check_combinable", {"metrics": ["OTD", "forecast accuracy", "on_hand_units"]}),
-    ("business_rules", {"domains": ["logistics", "demand_planning", "supply_planning"]}),
-]:
-    print(name, "->", json.dumps(tools.call(name, args), indent=2)[:800], "\n")
+# MAGIC %md
+# MAGIC ### Option A: the LLM drives the tools (agent loop above)
+# MAGIC It calls `route_question` (steps 2-4), plans (step 5), then `run_query` (steps 6-11).
+# MAGIC Below are the same calls made by hand for "Why did OTD drop in North in August?".
+
+# COMMAND ----------
+routed = tools.call("route_question", {"question": "Why did OTD drop in North in August?"})
+print("\n".join(routed["steps"]))
+ctx = routed["context"]
+print(json.dumps({"metrics": [(m["metric"], m["role"]) for m in ctx["metrics"]],
+                  "shared_links": ctx["shared_links"], "mentioned": ctx["mentioned"]}, indent=2))
+
+# COMMAND ----------
+plan = {"metrics": [m["metric"] for m in ctx["metrics"]],          # what the LLM would return at step 5
+        "by": ["calendar.fiscal_month"],
+        "filters": [{"dim": "location.region", "op": "=", "value": "North"}]}
+out = tools.call("run_query", plan)
+print("\n".join(out["steps"]), "\n")
+print(out["answer_text"])
+
+# COMMAND ----------
+# MAGIC %md
+# MAGIC ### Option B: keep the fixed 11-step workflow and call the LLM only at step 5
+# MAGIC Pass a planner function. It receives the question and the step-4 context, and must return a plan
+# MAGIC dict with `metrics`, `by`, `filters`. Everything before and after stays deterministic.
+
+# COMMAND ----------
+def llm_planner(question, context):
+    prompt = ("Return ONLY a JSON plan {metrics, by, filters} for the question, using only these "
+              "metrics, levels and members.\n" + json.dumps(context, default=str)[:15000] +
+              "\nQuestion: " + question)
+    reply = call_llm(SYSTEM_PROMPT, [{"role": "user", "content": prompt}], [])
+    return json.loads(reply["answer"])
+
+# wf = Workflow(model, runner, names, graph=graph, planner=llm_planner)
+# print(wf.answer("Why did OTD drop in North in August?").text)
