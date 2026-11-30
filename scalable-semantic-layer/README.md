@@ -200,9 +200,12 @@ Nothing else changes: not the skill, the workflow, or the SQL compiler.
 
 ## Next steps for a production build
 
-- **Genie Ontology as the meaning layer.** Publish BDP business objects as UC Pages under Domains and certify the
-  generated metric views, so Genie Agents answer single-domain questions with the same definitions. Keep this repo's
-  graph + stitch (steps 3 and 9) for deterministic cross-domain answers, and route between the two at step 2.
+- **Genie Ontology as the meaning layer** (paid workspaces; not in Free Edition). Started:
+  `python scripts/export_genie_ontology.py --include-incoming` writes `genie_ontology/`: one Page per BDP metric
+  (definition, formula, metric view, synonyms, drivers, rules), one per ambiguous word, one per domain, and a
+  "How domains connect" page, plus `IMPORT.md` (bulk import with Genie Code, certify the metric views, one Genie Agent
+  per domain). Genie then answers single-domain questions with the same definitions; this repo's graph + stitch
+  (steps 3 and 9) stay the deterministic path for cross-domain answers, routed at step 2.
 
 - Route selection via Databricks Vector Search over `kg_nodes` term aliases, for paraphrases the exact match misses
   (the graph and BDP still confirm the final metric).
