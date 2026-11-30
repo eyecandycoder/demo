@@ -35,7 +35,7 @@ class TestPipeline(Base):
         rep = deploy(self.model, self.runner, self.names)
         self.assertEqual([str(f) for f in rep.errors], [])
         self.assertEqual(rep.golden_failures, [])
-        self.assertEqual(len(rep.golden), 18)
+        self.assertEqual(len(rep.golden), 24)   # 18 structured + 6 natural-language
 
     def test_metric_view_ddl_generated_for_every_fact(self):
         views = [v for v, _ in all_ddl(self.model, TableNames(self.model.platform))]

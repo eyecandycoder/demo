@@ -7,8 +7,8 @@ from typing import Iterable, Optional
 
 import yaml
 
-from .model import (Concept, DerivedMetric, Entity, FactConcept, Level, Measure,
-                    Package, Relation, SemanticModel)
+from .model import (Bdp, BdpAmbiguity, BdpTerm, Concept, DerivedMetric, Entity, FactConcept,
+                    Level, Measure, Package, Relation, SemanticModel)
 
 
 class LoadError(Exception):
@@ -73,6 +73,7 @@ def load_package(path: Path) -> Package:
                 description=mspec.get("description", ""),
                 synonyms=list(mspec.get("synonyms") or []),
                 status=status,
+                drivers=list(mspec.get("drivers") or []),
             )
         concepts[cname] = FactConcept(
             name=cname, domain=name,
@@ -94,6 +95,7 @@ def load_package(path: Path) -> Package:
             description=dspec.get("description", ""),
             synonyms=list(dspec.get("synonyms") or []),
             status=status,
+            drivers=list(dspec.get("drivers") or []),
         )
         for c in concepts.values():
             if dspec["numerator"] in c.measures:
@@ -113,6 +115,26 @@ def load_package(path: Path) -> Package:
         golden_questions=list(raw.get("golden_questions") or []),
         path=str(path),
     )
+
+
+def norm_term(s: str) -> str:
+    return " ".join(str(s).lower().replace("_", " ").replace("-", " ").split())
+
+
+def load_bdp(path: Path) -> Bdp:
+    """The Business Data Portal export: certified business terms for every metric."""
+    if not path.exists():
+        return Bdp()
+    raw = _read(path)
+    terms = {}
+    for t in raw.get("terms") or []:
+        terms[t["metric"]] = BdpTerm(term=t["term"], metric=t["metric"], status=t.get("status", "certified"),
+                                     definition=t.get("definition", ""), steward=t.get("steward", ""))
+    ambiguous = {}
+    for a in raw.get("ambiguous_terms") or []:
+        ambiguous[norm_term(a["term"])] = BdpAmbiguity(term=a["term"], candidates=list(a["candidates"]),
+                                                        question=a.get("question", ""))
+    return Bdp(terms=terms, ambiguous=ambiguous)
 
 
 def discover_packages(domain_dirs: Iterable[str | os.PathLike]) -> list[Path]:
@@ -152,7 +174,8 @@ def load_model(project_root: str | os.PathLike, domain_dirs: Optional[Iterable[s
             cname = ent.concept or en.title()
             concepts.setdefault(cname, Concept(name=cname, entity=en, description=ent.description, domain=pkg.name))
 
-    model = SemanticModel(platform=platform, entities=entities, concepts=concepts, packages=packages)
+    bdp = load_bdp(root / "config" / "bdp" / "certified_terms.yaml")
+    model = SemanticModel(platform=platform, entities=entities, concepts=concepts, packages=packages, bdp=bdp)
 
     # Resolve each relation's target entity through the ontology (Warehouse -> Location -> location).
     for fc in model.fact_concepts().values():

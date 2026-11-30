@@ -37,8 +37,16 @@ class Taxonomy:
         self.model = model
         self._index: dict[str, set[str]] = {}
         for m in model.metrics():
-            for term in [m.qualified, m.name, *m.synonyms]:
+            bdp = model.bdp.for_metric(m.qualified)
+            for term in [m.qualified, m.name, *m.synonyms, *([bdp.term] if bdp else [])]:
                 self._index.setdefault(_norm(term), set()).add(m.qualified)
+        loaded = {m.qualified for m in model.metrics()}
+        for word, amb in model.bdp.ambiguous.items():      # BDP says these words need a question
+            cands = {c for c in amb.candidates if c in loaded}
+            if len(cands) > 1:
+                self._index[_norm(word)] = cands
+            elif cands:
+                self._index[_norm(word)] = cands
 
     # ---- metric lookup -------------------------------------------------------
     def resolve(self, term: str) -> Metric:
@@ -64,6 +72,10 @@ class Taxonomy:
             "status": m.status,
             "synonyms": m.synonyms,
         }
+        bdp = self.model.bdp.for_metric(m.qualified)
+        out["bdp_term"] = bdp.term if bdp else ""
+        out["bdp_status"] = bdp.status if bdp else "not_in_bdp"
+        out["bdp_definition"] = bdp.definition if bdp else ""
         if isinstance(m, DerivedMetric):
             out["formula"] = (("1 - " if m.one_minus else "") + f"{m.numerator} / {m.denominator}")
         else:

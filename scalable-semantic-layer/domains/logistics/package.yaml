@@ -41,6 +41,12 @@ concepts:
         unit: shipments
         category: Delivery performance
         description: Shipments delivered on or before the requested date.
+      on_time_vs_promise_shipments:
+        expr: SUM(on_time_promised_flag)
+        additivity: additive
+        unit: shipments
+        category: Delivery performance
+        description: Shipments delivered on or before the date we promised the customer.
       shipped_units:
         expr: SUM(shipped_qty)
         additivity: additive
@@ -61,7 +67,19 @@ derived_metrics:
     unit: pct
     category: Delivery performance
     description: On-time delivery - share of shipments delivered by the customer requested date.
-    synonyms: [OTD, on-time delivery, on time delivery, delivery performance]
+    synonyms: [OTD, delivery performance]
+    drivers:                # ontology: what influences OTD, used for "why" questions
+      - supply_planning.stock_to_safety_ratio
+      - demand_planning.forecast_accuracy
+      - orders.order_units
+      - manufacturing.plan_attainment
+  otd_promised_pct:
+    numerator: on_time_vs_promise_shipments
+    denominator: shipments
+    unit: pct
+    category: Delivery performance
+    description: Share of shipments delivered by the date we promised the customer.
+    synonyms: [OTD vs promise, promise accuracy]
   freight_cost_per_unit:
     numerator: freight_cost
     denominator: shipped_units
@@ -84,3 +102,17 @@ golden_questions:
   - question: Freight cost per unit by transport mode
     request: {metrics: [freight_cost_per_unit], by: [carrier.transport_mode]}
     expect: {legs: 1}
+  # natural-language questions, run through all 11 workflow steps
+  - question: Why did North OTD drop (cross-domain, via ontology drivers)
+    ask: Why did OTD drop in North in August?
+    expect: {status: answered, min_domains: 4, domains: [logistics, supply_planning, demand_planning, orders]}
+  - question: On-time delivery is ambiguous in BDP, so the agent asks
+    ask: Show on-time delivery by region
+    expect: {status: clarify}
+  - question: After the user chooses, it answers
+    ask: Show on-time delivery by region
+    choices: {on-time delivery: logistics.otd_promised_pct}
+    expect: {status: answered, domains: [logistics]}
+  - question: OTD with tickets by region is refused at the ontology check
+    ask: OTD and tickets by region
+    expect: {status: refused}

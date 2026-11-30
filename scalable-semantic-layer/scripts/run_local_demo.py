@@ -1,7 +1,9 @@
 """End-to-end demo on SQLite. No Databricks needed. Run:  python scripts/run_local_demo.py
 
-Walks through every layer, then onboards Manufacturing to prove that a new domain needs
-only a package folder and data, with zero code or skill changes.
+Walks through every layer, runs plain-language questions through the 11-step workflow
+(route selection -> ontology check -> semantic metadata -> plan -> local checker ->
+BDP-governed data engine -> execution -> stitch -> result checks -> answer), then onboards
+Manufacturing to prove that a new domain needs only a package folder and data.
 """
 from __future__ import annotations
 
@@ -18,7 +20,9 @@ from demo_data import generator as g                       # noqa: E402
 from semantic_layer import SqliteRunner, TableNames, deploy, load_model  # noqa: E402
 from semantic_layer.agent_tools import SemanticTools        # noqa: E402
 from semantic_layer.cli import _table                       # noqa: E402
+from semantic_layer.knowledge_graph import KnowledgeGraph  # noqa: E402
 from semantic_layer.ontology import Ontology                # noqa: E402
+from semantic_layer.workflow import Workflow                # noqa: E402
 
 
 def banner(t):
@@ -27,10 +31,15 @@ def banner(t):
 
 def show(out):
     if "error" in out:
-        print(json.dumps(out, indent=2))
+        print(json.dumps(out, indent=2, ensure_ascii=False))
         return
     print("\n".join(out["explanation"]) + "\n")
     print(_table(out["rows"]))
+
+
+def ask(wf, question, choices=None):
+    ans = wf.answer(question, choices)
+    print(ans.trace() + "\n\n" + ans.text + "\n")
 
 
 def main():
@@ -73,7 +82,21 @@ def main():
     show(tools.run_query({"metrics": ["tickets", "OTD"], "by": ["location.region"]}))
     show(tools.run_query({"metrics": ["forecast_units"], "by": ["calendar.day"]}))
 
-    banner("8. ONBOARD MANUFACTURING: copy one folder + load its data. No code changes.")
+    banner("8. THE 11-STEP WORKFLOW, reading the published knowledge graph")
+    graph = KnowledgeGraph.load(runner, names)
+    print(f"Knowledge graph from semantic_registry.kg_nodes / kg_edges: {graph.stats()}\n")
+    wf = Workflow(model, runner, names, graph=graph)
+    print("-- single domain: steps 3 and 9 do nothing (your current path)")
+    ask(wf, "Forecast accuracy by category")
+    print("-- ambiguous in BDP: the agent asks, then answers once the user chooses")
+    ask(wf, "Show on-time delivery by region")
+    ask(wf, "Show on-time delivery by region", {"on-time delivery": "OTD vs promise"})
+    print("-- cross-domain 'why': the ontology adds driver metrics from other domains")
+    ask(wf, "Why did OTD drop in North in August?")
+    print("-- refused at the ontology check")
+    ask(wf, "OTD and tickets by region")
+
+    banner("9. ONBOARD MANUFACTURING: copy one folder + load its data. No code changes.")
     shutil.copytree(ROOT / "domains_incoming" / "manufacturing", domains / "manufacturing")
     for t, n in g.load(runner, names, g.manufacturing_tables()).items():
         print(f"  {t:28} {n:>7} rows")
@@ -85,13 +108,12 @@ def main():
     tools = SemanticTools(model, runner, names)
     print(json.dumps(tools.find_metric("production attainment"), indent=2))
 
-    banner("9. NEW DOMAIN WORKS CROSS-DOMAIN IMMEDIATELY: plant output vs DC stock vs OTD in North")
-    show(tools.run_query({
-        "metrics": ["plan_attainment", "scrap_rate", "on_hand_units", "OTD"],
-        "by": ["calendar.fiscal_month"],
-        "filters": [{"dim": "location.region", "op": "=", "value": "North"}]}))
+    banner("10. NEW DOMAIN ANSWERS PLAIN QUESTIONS IMMEDIATELY (its YAML + BDP rebuilt the graph)")
+    wf = Workflow(model, runner, names, graph=KnowledgeGraph.load(runner, names))
+    ask(wf, "Compare OTD and plant output in North by month")
+    ask(wf, "Why did OTD drop in North in August?")
 
-    banner("10. SCRAP RATE BY PRODUCT FAMILY: material_code reaches SKU via the governed crosswalk")
+    banner("11. SCRAP RATE BY PRODUCT FAMILY: material_code reaches SKU via the governed crosswalk")
     show(tools.run_query({"metrics": ["scrap_rate"], "by": ["product.category", "product.product_family"]}))
 
     print(f"\nDemo database: {work / 'demo.db'}")

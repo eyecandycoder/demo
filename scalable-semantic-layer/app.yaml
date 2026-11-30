@@ -1,0 +1,10 @@
+# Databricks App: the chat UI + API (app/server.py, Python standard library + pyyaml only).
+# Deployed by databricks.yml (resources.apps.semantic_assistant). Source root = this folder.
+command: ["python", "app/server.py"]
+env:
+  - name: WAREHOUSE_ID              # the SQL warehouse attached to the app as resource "sql-warehouse"
+    valueFrom: sql-warehouse
+  - name: DOMAIN_DIRS               # add ",domains_incoming" after running notebook 04
+    value: "domains"
+  - name: USE_USER_TOKEN            # "1" = query as the signed-in user (needs user authorization on the app)
+    value: "0"

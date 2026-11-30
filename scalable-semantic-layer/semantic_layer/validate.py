@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .loader import norm_term
 from .model import DerivedMetric, SemanticModel
 from .runtime import TableNames
 
@@ -104,6 +105,22 @@ def static_checks(model: SemanticModel) -> list[Finding]:
             if not d.description:
                 err(p.name, "description_missing", f"{d.name} has no description")
 
+
+        # BDP governance: every published metric must be in the certified dictionary
+        for m in p.all_metrics():
+            if not model.bdp.for_metric(m.qualified):
+                err(p.name, "not_in_bdp", f"{m.qualified} has no BDP entry; certify it in BDP first")
+            for syn in m.synonyms:
+                if norm_term(syn) in model.bdp.ambiguous:
+                    err(p.name, "synonym_ambiguous_in_bdp",
+                        f"'{syn}' is marked ambiguous in BDP and cannot be a synonym of {m.qualified}")
+            for d in m.drivers:
+                dom, _, name = d.partition(".")
+                if not name:
+                    err(p.name, "bad_driver", f"{m.qualified}: driver '{d}' must look like domain.metric")
+                elif dom in model.packages and d not in {x.qualified for x in model.packages[dom].all_metrics()}:
+                    err(p.name, "unknown_driver", f"{m.qualified}: driver '{d}' does not exist")
+                # a driver in a domain that is not onboarded yet is fine: it activates when that domain arrives
 
         for rule in p.business_rules:
             for bad in forbidden:

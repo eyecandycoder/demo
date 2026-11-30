@@ -3,6 +3,12 @@
 bundle:
   name: scalable-semantic-layer
 
+variables:
+  warehouse_id:
+    description: SQL warehouse the chat app queries. Override with --var warehouse_id=<id> if the name differs.
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+
 resources:
   jobs:
     deploy_semantic_layer:
@@ -21,6 +27,18 @@ resources:
             notebook_path: ./notebooks/02_deploy_semantic_layer.py
             base_parameters:
               domain_dirs: domains
+  apps:
+    semantic_assistant:
+      name: semantic-layer-assistant
+      description: Chat over the governed semantic layer (taxonomy + ontology + BDP), learns from questions.
+      source_code_path: ./
+      resources:
+        - name: sql-warehouse
+          description: Warehouse used to run the compiled SQL
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+
 targets:
   dev:
     mode: development

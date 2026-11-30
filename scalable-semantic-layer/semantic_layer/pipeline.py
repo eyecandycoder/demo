@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 
+from .knowledge_graph import build_graph
 from .metric_views import all_ddl
 from .model import SemanticModel
 from .ontology import Ontology
@@ -55,7 +56,15 @@ def registry_rows(model: SemanticModel, runner, names: TableNames) -> dict[str, 
                 for p in model.packages.values()]
     rules = [{"package": p.name, "rule_no": str(i + 1), "rule": r}
              for p in model.packages.values() for i, r in enumerate(p.business_rules)]
+    kg_nodes, kg_edges = build_graph(model, runner, names).rows()
+    bdp_terms = [{"term": t.term, "metric": t.metric, "status": t.status, "definition": t.definition,
+                  "steward": t.steward} for t in model.bdp.terms.values()]
+    bdp_terms += [{"term": a.term, "metric": "|".join(a.candidates), "status": "ambiguous",
+                   "definition": a.question, "steward": ""} for a in model.bdp.ambiguous.values()]
     return {
+        "kg_nodes": kg_nodes,
+        "kg_edges": kg_edges,
+        "bdp_terms": bdp_terms,
         "packages": packages,
         "taxonomy_nodes": tax.nodes(),
         "metrics": metrics,
@@ -67,13 +76,41 @@ def registry_rows(model: SemanticModel, runner, names: TableNames) -> dict[str, 
     }
 
 
+def _golden_ask(workflow, g: dict, res: dict) -> None:
+    """A natural-language golden question run through all 11 steps of the workflow."""
+    exp = g.get("expect", {})
+    ans = workflow.answer(g["ask"], g.get("choices"))
+    domains = {l.domain for l in ans.compiled.legs} if ans.compiled else set()
+    problems = []
+    if exp.get("status", "answered") != ans.status:
+        problems.append(f"status {ans.status}, expected {exp.get('status', 'answered')}")
+    for d in exp.get("domains", []):
+        if d not in domains:
+            problems.append(f"domain {d} not used")
+    if exp.get("min_domains") and len(domains) < exp["min_domains"]:
+        problems.append(f"{len(domains)} domains, expected at least {exp['min_domains']}")
+    res["passed"] = not problems
+    res["detail"] = "; ".join(problems) or f"{ans.status}, {len(ans.rows)} rows, domains: {', '.join(sorted(domains)) or '-'}"
+
+
 def run_golden_questions(model: SemanticModel, runner, names: TableNames, execute: bool = True) -> list[dict]:
+    from .workflow import Workflow
     planner = Planner(model, names, engine="sql")
+    workflow = Workflow(model, runner, names) if execute else None
     results = []
     for p in model.packages.values():
         for g in p.golden_questions:
             exp = g.get("expect", {})
             res = {"package": p.name, "question": g["question"], "passed": False, "detail": ""}
+            if "ask" in g:
+                if workflow is None:
+                    continue
+                try:
+                    _golden_ask(workflow, g, res)
+                except Exception as e:
+                    res["detail"] = f"{type(e).__name__}: {e}"
+                results.append(res)
+                continue
             try:
                 plan = planner.plan(g["request"])
                 if "error" in exp:

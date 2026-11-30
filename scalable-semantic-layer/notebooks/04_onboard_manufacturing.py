@@ -35,5 +35,21 @@ out = tools.run_query({
     "metrics": ["plan_attainment", "scrap_rate", "on_hand_units", "OTD"],
     "by": ["calendar.fiscal_month"],
     "filters": [{"dim": "location.region", "op": "=", "value": "North"}]})
-print("\n".join(out["explanation"]))
-display(spark.createDataFrame(out["rows"]))
+print("\n".join(out["steps"]), "\n")
+print(out["answer_text"])
+
+# COMMAND ----------
+# MAGIC %md
+# MAGIC ### The new domain answers plain-language questions straight away
+# MAGIC Its synonyms ("plant output") and driver link (OTD is driven by plan attainment) came from its YAML
+# MAGIC and BDP, through the rebuilt knowledge graph. No skill or code changed.
+
+# COMMAND ----------
+from semantic_layer.knowledge_graph import KnowledgeGraph
+from semantic_layer.workflow import Workflow
+
+wf = Workflow(model, runner, names, graph=KnowledgeGraph.load(runner, names))
+for q in ["Compare OTD and plant output in North by month", "Why did OTD drop in North in August?"]:
+    ans = wf.answer(q)
+    print(ans.trace(), "\n")
+    print(ans.text, "\n")

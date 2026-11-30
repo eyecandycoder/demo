@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semantic Layer Assistant</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#16181d; --muted:#5d6472; --faint:#8a909c; --line:#e3e6eb;
+  --accent:#2f5bd3; --accent-soft:#e8eefc; --ok:#1d7a4e; --ok-soft:#e5f4ec; --warn:#9a5b00; --warn-soft:#fdf1dc;
+  --bad:#b4302c; --bad-soft:#fbe9e8; --chip:#f0f2f5; --code:#f3f4f6; --radius:10px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111317; --panel:#1a1d23; --ink:#e8eaee; --muted:#a6adba; --faint:#7c8391; --line:#2b3038;
+    --accent:#7fa2ff; --accent-soft:#1f2a44; --ok:#5fcf98; --ok-soft:#183026; --warn:#f0b35c; --warn-soft:#33281a;
+    --bad:#ff8a84; --bad-soft:#3a1f1e; --chip:#242830; --code:#20242b;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font)}
+button,input{font:inherit;color:inherit}
+.top{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-weight:600;letter-spacing:.1px}
+.brand small{font-weight:400;color:var(--muted);margin-left:8px}
+.who{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;height:calc(100vh - 53px)}
+.chat{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+.thread{flex:1;overflow-y:auto;padding:24px clamp(16px,4vw,48px)}
+.thread>*{max-width:900px;margin-left:auto;margin-right:auto}
+.composer{display:flex;gap:8px;padding:14px clamp(16px,4vw,48px);border-top:1px solid var(--line);background:var(--panel)}
+.composer input{flex:1;padding:11px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg)}
+.composer input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.btn{padding:10px 16px;border:0;border-radius:var(--radius);background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.empty{padding:48px 0 24px}
+.empty h1{font-size:24px;font-weight:600;margin:0 0 6px}
+.empty p{color:var(--muted);margin:0 0 18px;max-width:620px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.filter{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.msg-user{display:flex;justify-content:flex-end;margin:18px auto 8px}
+.msg-user span{background:var(--accent);color:#fff;padding:8px 14px;border-radius:14px 14px 4px 14px;max-width:80%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin:8px auto 18px}
+.card .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px}
+.pill.answered{background:var(--ok-soft);color:var(--ok)}
+.pill.clarify{background:var(--accent-soft);color:var(--accent)}
+.pill.refused,.pill.rejected{background:var(--bad-soft);color:var(--bad)}
+.pill.no_data{background:var(--warn-soft);color:var(--warn)}
+.meta{color:var(--faint);font-size:12px}
+.note{color:var(--muted);margin:0 0 8px}
+.personal{display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:0 0 10px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{text-align:left;font-weight:600;color:var(--muted);background:var(--bg)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+td.empty-val{color:var(--faint)}
+.trend{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 2px}
+.trend div{font-size:12px;color:var(--muted)}
+.trend svg{display:block;margin-top:2px}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;color:var(--muted);font-size:13px}
+.defs{margin:6px 0 0;padding-left:18px;font-size:13px}
+.defs li{margin:3px 0}
+.caveats{margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:13px}
+.caveats ul{margin:4px 0 0;padding-left:18px}
+.steps{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
+.steps li{display:grid;grid-template-columns:26px 210px 72px 1fr;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.steps .no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.st{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.st.ok{color:var(--ok)} .st.skipped{color:var(--faint)} .st.warn{color:var(--warn)}
+.st.clarify{color:var(--accent)} .st.refused,.st.rejected{color:var(--bad)}
+.steps .new{font-size:10px;color:var(--accent);margin-left:4px}
+pre{background:var(--code);padding:10px;border-radius:8px;overflow-x:auto;font:12px/1.45 var(--mono);white-space:pre}
+.options{display:grid;gap:8px;margin:8px 0}
+.option{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px 12px;cursor:pointer}
+.option:hover{border-color:var(--accent)}
+.option b{display:block}
+.option span{color:var(--muted);font-size:13px}
+.remember{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.next{margin-top:12px}
+.next .label{font-size:12px;color:var(--faint);margin-bottom:6px}
+.side{overflow-y:auto;background:var(--panel)}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.tabs button{flex:1;white-space:nowrap;padding:12px 8px;border:0;background:none;cursor:pointer;color:var(--muted);font-size:13px;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tab{padding:16px 18px}
+.tab h3{font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--faint);margin:18px 0 8px;font-weight:600}
+.tab h3:first-child{margin-top:0}
+.bar{display:grid;grid-template-columns:110px 1fr 38px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar .track{height:8px;background:var(--chip);border-radius:4px;overflow:hidden}
+.bar .fill{height:100%;background:var(--accent)}
+.kv{font-size:13px;margin:4px 0}
+.kv b{font-weight:600}
+.muted{color:var(--muted);font-size:13px}
+.search{display:flex;gap:6px}
+.search .btn{white-space:nowrap;flex:none}
+.search input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.result{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px}
+.result .title{font-weight:600;font-size:14px}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--muted);margin-left:4px}
+.badge.certified{background:var(--ok-soft);color:var(--ok)} .badge.provisional{background:var(--warn-soft);color:var(--warn)}
+.mini{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mini span{font-size:11.5px;background:var(--chip);border-radius:999px;padding:1px 8px}
+.mini span.link{cursor:pointer;color:var(--accent)}
+.link-table td{font-size:12.5px;white-space:normal}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.dot.yes{background:var(--ok)} .dot.time{background:var(--warn)} .dot.no{background:var(--bad)}
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.thinking{color:var(--muted);font-size:14px}
+.thinking::after{content:"";display:inline-block;width:1em;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (max-width: 900px){
+  .layout{grid-template-columns:1fr;height:auto}
+  .chat{border-right:0;height:calc(100vh - 53px)}
+  .side{border-top:1px solid var(--line)}
+  .steps li{grid-template-columns:22px 1fr 64px;}
+  .steps li .detail{grid-column:2 / -1}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Semantic Layer Assistant<small>governed answers across domains</small></div>
+  <div class="who" id="who"></div>
+</header>
+<main class="layout">
+  <section class="chat">
+    <div id="thread" class="thread">
+      <div id="empty" class="empty">
+        <h1>Ask about your supply chain</h1>
+        <p>Orders, deliveries, planning, stock and service, in plain words. There's no setup: I learn the breakdowns, places and meanings you use from your questions, and I always say when I've used them.</p>
+        <div id="starters" class="chips"></div>
+      </div>
+    </div>
+    <form id="composer" class="composer" autocomplete="off">
+      <input id="q" placeholder="e.g. Why did OTD drop in North in August?" aria-label="Your question" maxlength="500">
+      <button class="btn" id="send" type="submit">Ask</button>
+    </form>
+  </section>
+  <aside class="side">
+    <nav class="tabs" role="tablist">
+      <button data-tab="profile" class="on" role="tab">What I've learned</button>
+      <button data-tab="explore" role="tab">Explore</button>
+      <button data-tab="status" role="tab">Status</button>
+    </nav>
+    <div id="tab-profile" class="tab"></div>
+    <div id="tab-explore" class="tab" hidden>
+      <div class="search">
+        <input id="lookup" placeholder="A metric, word or place: OTD, demand, North">
+        <button class="btn ghost" id="lookupBtn" type="button">Look up</button>
+      </div>
+      <div id="lookupOut"></div>
+      <h3>How domains connect</h3>
+      <div class="muted">Domains combine only through shared things (product, location, customer, channel, date).</div>
+      <div id="linkage"></div>
+    </div>
+    <div id="tab-status" class="tab" hidden></div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+async function api(path, body) {
+  const opts = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({error: "Bad response from server"}));
+  if (!r.ok && !data.error) data.error = `HTTP ${r.status}`;
+  return data;
+}
+const NEW_STEPS = new Set([3, 9]);
+const STATUS_TEXT = {answered: "Answer", clarify: "Needs your choice", refused: "Can't answer as asked", rejected: "Can't answer as asked", no_data: "No data"};
+
+function fmt(v, unit) {
+  if (v === null || v === undefined) return "-";
+  if (typeof v !== "number") return String(v);
+  if (unit === "pct") return (v * 100).toFixed(1) + "%";
+  if (unit === "ratio") return v.toFixed(2);
+  if (Number.isInteger(v)) return v.toLocaleString();
+  return v.toLocaleString(undefined, {maximumFractionDigits: 2});
+}
+
+// ------------------------------------------------------------------ chat
+let busy = false;
+async function ask(question, choices, remember) {
+  if (busy || !question.trim()) return;
+  busy = true; $("#send").disabled = true;
+  $("#empty")?.remove();
+  const thread = $("#thread");
+  thread.append(el("div", {class: "msg-user"}, el("span", {text: question})));
+  const pending = el("div", {class: "card"}, el("div", {class: "thinking", text: "Routing, checking and querying"}));
+  thread.append(pending); pending.scrollIntoView({behavior: "smooth", block: "end"});
+  let a;
+  try { a = await api("/api/ask", {question, choices: choices || null, remember: !!remember}); }
+  catch (e) { a = {error: String(e)}; }
+  pending.replaceWith(a.error ? errorCard(a.error) : answerCard(a));
+  thread.lastChild.scrollIntoView({behavior: "smooth", block: "start"});
+  busy = false; $("#send").disabled = false; $("#q").focus();
+  loadProfile();
+}
+$("#composer").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#q").value; $("#q").value = ""; ask(q); });
+
+function errorCard(msg) {
+  return el("div", {class: "card"}, el("div", {class: "head"}, el("span", {class: "pill refused", text: "Error"})), el("div", {class: "muted", text: msg}));
+}
+
+function answerCard(a) {
+  const card = el("div", {class: "card"});
+  card.append(el("div", {class: "head"},
+    el("span", {class: "pill " + a.status, text: STATUS_TEXT[a.status] || a.status}),
+    a.domains?.length ? el("span", {class: "meta", text: a.domains.map(d => d.replace(/_/g, " ")).join(" + ")}) : null,
+    el("span", {class: "meta", text: `${(a.elapsed_ms / 1000).toFixed(1)}s`})));
+
+  if (a.status === "clarify") card.append(clarifyBlock(a));
+  else if (a.status === "refused" || a.status === "rejected") {
+    card.append(el("p", {class: "note", text: a.refusal.message}));
+    if (a.refusal.suggestion) card.append(el("p", {class: "muted", text: "Suggestion: " + a.refusal.suggestion}));
+  } else if (a.status === "no_data") card.append(el("p", {class: "note", text: "No data matched the filters in this question."}));
+  else {
+    if (a.personalised?.length) card.append(el("div", {class: "personal"}, el("span", {text: "✨"}),
+      el("span", {text: "Personalised: " + a.personalised.join("; ") + ". Ask differently to override."})));
+    if (a.note) card.append(el("p", {class: "note", text: a.note}));
+    if (a.filters?.length) card.append(el("p", {class: "meta", text: "Filtered to: " + a.filters.map(f => f.value).join(", ")}));
+    card.append(table(a));
+    const tr = trends(a); if (tr) card.append(tr);
+    if (a.caveats?.length) card.append(el("div", {class: "caveats"}, el("b", {text: "Check before using"}), el("ul", null, a.caveats.map(c => el("li", {text: c})))));
+    if (a.definitions?.length) card.append(el("details", null, el("summary", {text: "Definitions (BDP)"}),
+      el("ul", {class: "defs"}, a.definitions.map(d => el("li", null, el("b", {text: d.term + " "}),
+        el("span", {class: "badge " + d.bdp_status, text: d.bdp_status}), " ", d.definition)))));
+  }
+  card.append(traceBlock(a));
+  const next = [...(a.chips || []).map(c => ({label: c.label, q: `${a.question} in ${c.value}`, filter: true})),
+                ...(a.suggestions || []).map(s => ({label: s, q: s}))];
+  if (next.length) card.append(el("div", {class: "next"}, el("div", {class: "label", text: "Next"}),
+    el("div", {class: "chips"}, next.map(n => el("button", {class: "chip" + (n.filter ? " filter" : ""), type: "button", text: n.label, onclick: () => ask(n.q)})))));
+  return card;
+}
+
+function clarifyBlock(a) {
+  const c = a.clarify, box = el("div");
+  box.append(el("p", {class: "note", text: c.question}));
+  const remember = el("input", {type: "checkbox", id: "rem" + Math.random().toString(36).slice(2)});
+  const opts = el("div", {class: "options"});
+  for (const o of c.options) {
+    const name = (o.bdp_term || o.metric);
+    opts.append(el("button", {class: "option", type: "button", onclick: () => {
+      if (c.term) ask(a.question, {[c.term]: o.metric}, remember.checked);
+      else { $("#q").value = name.replace(/\s*\(.*\)$/, "") + " by month"; $("#q").focus(); }
+    }}, el("b", {text: name}), el("span", {text: o.definition})));
+  }
+  box.append(opts);
+  if (c.term) box.append(el("label", {class: "remember", for: remember.id}, remember, "Remember my choice for “" + c.term + "”"));
+  return box;
+}
+
+function table(a) {
+  const cols = a.columns, units = a.units || {}, labels = a.labels || {}, dims = new Set(a.dims || []);
+  const head = el("tr", null, cols.map(c => el("th", {class: dims.has(c) ? "" : "num", text: labels[c] || c})));
+  const body = a.rows.map(r => el("tr", null, cols.map(c => {
+    const v = r[c]; const isNum = !dims.has(c);
+    return el("td", {class: (isNum ? "num" : "") + (v === null ? " empty-val" : ""), text: dims.has(c) ? (v ?? "-") : fmt(v, units[c])});
+  })));
+  const wrap = el("div", {class: "tablewrap"}, el("table", null, el("thead", null, head), el("tbody", null, body)));
+  if (a.truncated) wrap.append(el("div", {class: "meta", text: "Showing the first 500 rows."}));
+  return wrap;
+}
+
+function trends(a) {
+  const dims = a.dims || [];
+  if (dims.length !== 1 || !/^calendar_/.test(dims[0]) || a.rows.length < 3) return null;
+  const metrics = a.columns.filter(c => c !== dims[0]);
+  const box = el("div", {class: "trend"});
+  for (const m of metrics.slice(0, 6)) {
+    const vals = a.rows.map(r => r[m]).filter(v => typeof v === "number");
+    if (vals.length < 3) continue;
+    const lo = Math.min(...vals), hi = Math.max(...vals), w = 140, h = 34, pad = 3;
+    const pts = a.rows.map((r, i) => r[m] == null ? null :
+      [pad + i * (w - 2 * pad) / (a.rows.length - 1), h - pad - (hi === lo ? 0.5 : (r[m] - lo) / (hi - lo)) * (h - 2 * pad)]).filter(Boolean);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", w); svg.setAttribute("height", h); svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `${m} trend`);
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    line.setAttribute("points", pts.map(p => p.join(",")).join(" "));
+    line.setAttribute("fill", "none"); line.setAttribute("stroke", "var(--accent)"); line.setAttribute("stroke-width", "2");
+    svg.append(line);
+    box.append(el("div", null, `${(a.labels || {})[m] || m}: ${fmt(lo, a.units[m])} – ${fmt(hi, a.units[m])}`, svg));
+  }
+  return box.childNodes.length ? box : null;
+}
+
+function traceBlock(a) {
+  const list = el("ol", {class: "steps"}, a.steps.map(s => el("li", null,
+    el("span", {class: "no", text: String(s.no)}),
+    el("span", null, s.name, NEW_STEPS.has(s.no) ? el("span", {class: "new", text: "new"}) : null),
+    el("span", {class: "st " + s.status, text: s.status}),
+    el("span", {class: "detail", text: s.detail}))));
+  const d = el("details", null, el("summary", {text: `How I answered (${a.steps.length} of 11 steps)`}), list);
+  if (a.sql) d.append(el("details", null, el("summary", {text: "Generated SQL"}), el("pre", {text: a.sql})));
+  return d;
+}
+
+// --------------------------------------------------------------- side panel
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  for (const t of ["profile", "explore", "status"]) $("#tab-" + t).hidden = t !== b.dataset.tab;
+  if (b.dataset.tab === "explore" && !$("#linkage").childNodes.length) loadLinkage();
+  if (b.dataset.tab === "status") loadStatus();
+}));
+
+async function loadProfile() {
+  const p = await api("/api/profile"), t = $("#tab-profile");
+  t.replaceChildren();
+  const starters = $("#starters");
+  if (starters) starters.replaceChildren(...(p.suggestions || []).map(s => el("button", {class: "chip", type: "button", text: s, onclick: () => ask(s)})));
+  if (p.error) { t.append(el("div", {class: "notice", text: p.error})); return; }
+  if (!p.questions) {
+    t.append(el("h3", {text: "Nothing learned yet"}),
+      el("p", {class: "muted", text: "Just ask. I'll notice the domains you work in, the breakdown you usually want, the places you look at, and what you mean by words like “on-time delivery”. You'll see a ✨ note whenever I use any of it."}));
+  } else {
+    t.append(el("div", {class: "kv"}, el("b", {text: p.questions}), ` question${p.questions === 1 ? "" : "s"} so far`));
+    if (p.focus.length) t.append(el("h3", {text: "You mostly ask about"}),
+      ...p.focus.map(f => el("div", {class: "bar"}, el("span", {text: f.domain.replace(/_/g, " ")}),
+        el("div", {class: "track"}, el("div", {class: "fill", style: `width:${Math.round(f.share * 100)}%`})),
+        el("span", {class: "meta", text: Math.round(f.share * 100) + "%"}))));
+    t.append(el("h3", {text: "Usual breakdown"}), el("div", {class: "kv", text: p.usual_grouping_label
+      ? `By ${p.usual_grouping_label}: used when a question names no breakdown`
+      : "Not settled yet (I need a few more questions)"}));
+    if (p.places.length) t.append(el("h3", {text: "Places you look at"}),
+      el("div", {class: "mini"}, p.places.map(x => el("span", {text: `${x.value} ×${x.count}`}))),
+      el("div", {class: "muted", text: "Offered as one-tap filters, never applied on their own."}));
+    if (p.meanings.length) t.append(el("h3", {text: "Meanings you chose"}),
+      ...p.meanings.map(m => el("div", {class: "kv"}, `“${m.term}” → `, el("b", {text: m.label}))));
+    if (p.top_metrics.length) t.append(el("h3", {text: "Metrics you use most"}),
+      el("div", {class: "mini"}, p.top_metrics.map(m => el("span", {text: m.label}))));
+    t.append(el("h3", {text: "Control"}),
+      el("button", {class: "btn ghost", type: "button", text: "Reset what I've learned", onclick: async () => { await api("/api/profile/reset", {}); loadProfile(); }}),
+      el("p", {class: "muted", text: `Learned only from your questions (${p.storage}). It never changes metric definitions or what data you can see.`}));
+  }
+  if (p.suggestions?.length) t.append(el("h3", {text: "Try"}),
+    el("div", {class: "chips"}, p.suggestions.map(s => el("button", {class: "chip", type: "button", text: s, onclick: () => ask(s)}))));
+}
+
+async function lookup(q) {
+  const out = $("#lookupOut"); out.replaceChildren(el("div", {class: "muted", text: "Looking up..."}));
+  const r = await api("/api/lookup?q=" + encodeURIComponent(q));
+  out.replaceChildren();
+  if (r.error) { out.append(el("div", {class: "notice", text: r.error})); return; }
+  if (!r.results.length) {
+    out.append(el("p", {class: "muted", text: "No certified metric, word or place matches that."}));
+    if (r.near?.length) out.append(el("div", {class: "mini"}, r.near.map(n => el("span", {class: "link", text: n, onclick: () => { $("#lookup").value = n; lookup(n); }}))));
+    return;
+  }
+  for (const x of r.results) {
+    if (x.kind === "member") {
+      out.append(el("div", {class: "result"}, el("div", {class: "title", text: x.value}),
+        el("div", {class: "muted", text: `A ${x.level} (${x.dim})`}),
+        x.parents.length ? el("div", {class: "kv", text: "Part of: " + x.parents.join(" → ")}) : null,
+        x.children.length ? el("div", {class: "kv", text: "Contains: " + x.children.join(", ")}) : null));
+      continue;
+    }
+    out.append(el("div", {class: "result"},
+      el("div", {class: "title"}, x.label, el("span", {class: "badge " + x.bdp_status, text: x.bdp_status})),
+      x.ambiguous ? el("div", {class: "notice", text: `“${x.matched}” is ambiguous in BDP: ${x.question}`}) : null,
+      el("div", {class: "muted", text: x.definition}),
+      el("div", {class: "kv"}, el("b", {text: "Formula: "}), x.formula),
+      el("div", {class: "kv"}, el("b", {text: "Where: "}), x.path),
+      x.synonyms.length ? el("div", {class: "kv"}, el("b", {text: "Also called: "}), x.synonyms.join(", ")) : null,
+      el("div", {class: "kv"}, el("b", {text: "Can be broken down by"})),
+      el("div", {class: "mini"}, x.sliceable_by.map(s => el("span", {text: s.label}))),
+      x.drivers.length ? el("div", {class: "kv"}, el("b", {text: "Driven by (ontology)"})) : null,
+      x.drivers.length ? el("div", {class: "mini"}, x.drivers.map(d => el("span", {class: "link", text: d.label, onclick: () => { $("#lookup").value = d.label; lookup(d.label); }}))) : null,
+      el("div", {class: "chips", style: "margin-top:8px"}, el("button", {class: "chip", type: "button", text: `Ask: ${x.label} by month`, onclick: () => ask(`${x.label} by month`)}))));
+  }
+}
+$("#lookupBtn").addEventListener("click", () => lookup($("#lookup").value));
+$("#lookup").addEventListener("keydown", (e) => { if (e.key === "Enter") lookup($("#lookup").value); });
+
+async function loadLinkage() {
+  const r = await api("/api/linkage"), box = $("#linkage");
+  const cls = {yes: "yes", "time only": "time", no: "no"};
+  box.replaceChildren(el("div", {class: "tablewrap", style: "margin-top:8px"}, el("table", {class: "link-table"},
+    el("thead", null, el("tr", null, el("th", {text: "Domains"}), el("th", {text: "Shared"}))),
+    el("tbody", null, r.rows.map(x => el("tr", null,
+      el("td", null, el("span", {class: "dot " + (cls[x.linkable] || "no")}), `${x.a.replace(/_/g, " ")} + ${x.b.replace(/_/g, " ")}`),
+      el("td", {text: x.shared})))))));
+}
+
+async function loadStatus() {
+  const s = await api("/api/status"), t = $("#tab-status");
+  t.replaceChildren();
+  for (const n of s.notes || []) t.append(el("div", {class: "notice", text: n}));
+  const rows = [["Mode", s.mode === "local" ? "Local demo (SQLite)" : "Databricks SQL warehouse"],
+    ["Warehouse", s.warehouse], ["Catalog", s.catalog], ["Signed in as", s.user],
+    ["Domains", s.domains.join(", ")], ["Metrics", s.metrics], ["BDP terms", s.bdp_terms],
+    ["Knowledge graph", `${s.graph.nodes} nodes, ${s.graph.edges} edges`], ["Graph source", s.graph_source],
+    ["Learning stored in", s.profile_storage === "table" ? "semantic_registry.app_events" : "memory (this session)"]];
+  for (const [k, v] of rows) t.append(el("div", {class: "kv"}, el("b", {text: k + ": "}), String(v)));
+}
+
+(async function init() {
+  const s = await api("/api/status");
+  $("#who").textContent = s.error ? "" : `${s.user} · ${s.mode === "local" ? "local demo" : "Databricks"}`;
+  loadProfile();
+  $("#q").focus();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+# BUSINESS DATA PORTAL (BDP) EXPORT
+# The company's certified business dictionary. In production this file is exported from BDP
+# (or read from BDP's API); here it is checked in so the demo runs anywhere.
+#
+# Rules enforced by the semantic layer:
+#   * CI fails if a domain package publishes a metric that has no BDP entry.
+#   * At question time the data engine refuses any metric BDP does not list, and adds a
+#     caveat when BDP marks it 'provisional'.
+#   * BDP covers the whole company, so it may list metrics of domains not yet onboarded.
+#   * 'ambiguous_terms' are words BDP knows mean more than one metric: the agent must ask.
+
+source: bdp-export
+exported_at: 2026-11-17
+
+terms:
+  # Orders
+  - {term: Order units, metric: orders.order_units, status: certified, steward: orders-data@demo-co.com,
+     definition: "Units on confirmed customer order lines."}
+  - {term: Order value, metric: orders.order_value, status: certified, steward: orders-data@demo-co.com,
+     definition: "Value of confirmed order lines at list price, in INR."}
+  - {term: Order lines, metric: orders.order_lines, status: certified, steward: orders-data@demo-co.com,
+     definition: "Number of confirmed order lines."}
+  - {term: Average order line value, metric: orders.avg_line_value, status: certified, steward: orders-data@demo-co.com,
+     definition: "Order value divided by order lines."}
+
+  # Logistics
+  - {term: Shipments, metric: logistics.shipments, status: certified, steward: logistics-data@demo-co.com,
+     definition: "Number of outbound shipments from distribution centres."}
+  - {term: On-time shipments, metric: logistics.on_time_shipments, status: certified, steward: logistics-data@demo-co.com,
+     definition: "Shipments delivered on or before the customer requested date."}
+  - {term: On-time vs promise shipments, metric: logistics.on_time_vs_promise_shipments, status: certified,
+     steward: logistics-data@demo-co.com, definition: "Shipments delivered on or before the date promised to the customer."}
+  - {term: Shipped units, metric: logistics.shipped_units, status: certified, steward: logistics-data@demo-co.com,
+     definition: "Units shipped to customers."}
+  - {term: Freight cost, metric: logistics.freight_cost, status: certified, steward: logistics-data@demo-co.com,
+     definition: "Freight charged by carriers, in INR."}
+  - {term: OTD (on-time delivery), metric: logistics.otd_pct, status: certified, steward: logistics-data@demo-co.com,
+     definition: "Share of shipments delivered on or before the customer requested date."}
+  - {term: OTD vs promise, metric: logistics.otd_promised_pct, status: certified, steward: logistics-data@demo-co.com,
+     definition: "Share of shipments delivered on or before the date promised to the customer."}
+  - {term: Freight cost per unit, metric: logistics.freight_cost_per_unit, status: certified,
+     steward: logistics-data@demo-co.com, definition: "Freight cost divided by units shipped."}
+
+  # Demand planning
+  - {term: Forecast units, metric: demand_planning.forecast_units, status: certified, steward: demand-planning-data@demo-co.com,
+     definition: "Final consensus forecast in units, by SKU, DC and week."}
+  - {term: Actual demand, metric: demand_planning.actual_demand_units, status: certified, steward: demand-planning-data@demo-co.com,
+     definition: "Actual demand in units used to measure forecast quality."}
+  - {term: Forecast absolute error, metric: demand_planning.abs_error_units, status: certified,
+     steward: demand-planning-data@demo-co.com, definition: "Sum of absolute differences between forecast and actual units."}
+  - {term: Forecast error (WMAPE), metric: demand_planning.forecast_error_pct, status: certified,
+     steward: demand-planning-data@demo-co.com, definition: "Absolute forecast error divided by actual demand."}
+  - {term: Forecast accuracy, metric: demand_planning.forecast_accuracy, status: certified,
+     steward: demand-planning-data@demo-co.com, definition: "1 minus WMAPE."}
+
+  # Supply planning
+  - {term: Stock on hand, metric: supply_planning.on_hand_units, status: certified, steward: supply-planning-data@demo-co.com,
+     definition: "Units on hand at the end of the period (last day, never summed over time)."}
+  - {term: Safety stock, metric: supply_planning.safety_stock_units, status: certified, steward: supply-planning-data@demo-co.com,
+     definition: "Safety stock target at the end of the period."}
+  - {term: Days below safety stock, metric: supply_planning.below_safety_days, status: certified,
+     steward: supply-planning-data@demo-co.com, definition: "Count of SKU-DC-days that ended below safety stock."}
+  - {term: Stock to safety ratio, metric: supply_planning.stock_to_safety_ratio, status: certified,
+     steward: supply-planning-data@demo-co.com, definition: "Stock on hand divided by safety stock; below 1 means at risk."}
+
+  # Service
+  - {term: Service tickets, metric: service.tickets, status: certified, steward: customer-service-data@demo-co.com,
+     definition: "Customer service tickets raised."}
+  - {term: Resolution hours, metric: service.resolution_hours, status: certified, steward: customer-service-data@demo-co.com,
+     definition: "Total hours taken to resolve tickets."}
+  - {term: Late delivery tickets, metric: service.late_delivery_tickets, status: certified,
+     steward: customer-service-data@demo-co.com, definition: "Tickets whose issue type is late delivery."}
+  - {term: Average resolution time, metric: service.avg_resolution_hours, status: certified,
+     steward: customer-service-data@demo-co.com, definition: "Resolution hours divided by tickets."}
+
+  # Manufacturing (BDP already lists it; the semantic layer picks it up once the package is onboarded)
+  - {term: Planned units, metric: manufacturing.planned_units, status: provisional, steward: manufacturing-data@demo-co.com,
+     definition: "Units planned for production."}
+  - {term: Good units, metric: manufacturing.good_units, status: provisional, steward: manufacturing-data@demo-co.com,
+     definition: "Good units produced, excluding scrap."}
+  - {term: Scrap units, metric: manufacturing.scrap_units, status: provisional, steward: manufacturing-data@demo-co.com,
+     definition: "Units scrapped in production."}
+  - {term: Gross units, metric: manufacturing.gross_units, status: provisional, steward: manufacturing-data@demo-co.com,
+     definition: "Good plus scrapped units."}
+  - {term: Plan attainment, metric: manufacturing.plan_attainment, status: provisional, steward: manufacturing-data@demo-co.com,
+     definition: "Good units divided by planned units."}
+  - {term: Scrap rate, metric: manufacturing.scrap_rate, status: provisional, steward: manufacturing-data@demo-co.com,
+     definition: "Scrapped units divided by gross units."}
+
+ambiguous_terms:
+  - term: on-time delivery
+    candidates: [logistics.otd_pct, logistics.otd_promised_pct]
+    question: Do you mean on time against the customer's requested date (OTD), or against the date we promised (OTD vs promise)?
+  - term: on time delivery
+    candidates: [logistics.otd_pct, logistics.otd_promised_pct]
+    question: Do you mean on time against the customer's requested date (OTD), or against the date we promised (OTD vs promise)?
+  - term: demand
+    candidates: [orders.order_units, demand_planning.actual_demand_units]
+    question: Do you mean units customers ordered (orders), or actual demand used to measure the forecast (demand planning)?
+  - term: volume
+    candidates: [orders.order_units, logistics.shipped_units, manufacturing.good_units]
+    question: Which volume - units ordered, units shipped, or units produced?

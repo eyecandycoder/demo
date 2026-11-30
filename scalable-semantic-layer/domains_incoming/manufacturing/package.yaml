@@ -66,7 +66,7 @@ derived_metrics:
     unit: pct
     category: Output
     description: Good units as a share of planned units.
-    synonyms: [attainment, production attainment]
+    synonyms: [attainment, production attainment, plant output]
   scrap_rate:
     numerator: scrap_units
     denominator: gross_units
@@ -87,3 +87,6 @@ golden_questions:
   - question: Scrap by production line
     request: {metrics: [scrap_units], by: [machine.production_line]}
     expect: {legs: 1}
+  - question: Plant output next to OTD in North (cross-domain)
+    ask: Compare OTD and plant output in North by month
+    expect: {status: answered, domains: [logistics, manufacturing]}

@@ -132,6 +132,7 @@ def core_tables() -> dict[str, list[dict]]:
                 if dc == "DC-NOR" and _north_august(d) and cat[sku] == "Snacks":
                     qty = int(qty * 1.6)
                 req = d + dt.timedelta(days=4)
+                promised = d + dt.timedelta(days=3)   # internal promise, stricter than the request
                 orders.append({"order_line_id": f"OL-{line:06d}", "order_date_key": _dk(d), "customer_id": cust,
                                "sku_id": sku, "ship_from_location_id": dc, "channel_id": SEGMENT_CHANNEL[seg[cust]],
                                "order_qty": qty, "unit_price": price[sku], "requested_date_key": _dk(req)})
@@ -150,6 +151,8 @@ def core_tables() -> dict[str, list[dict]]:
                                   "sku_id": sku, "ship_from_location_id": dc, "customer_id": cust,
                                   "carrier_id": carrier, "shipped_qty": qty,
                                   "on_time_flag": 1 if delivered <= req else 0,
+                                  "promised_date_key": _dk(promised),
+                                  "on_time_promised_flag": 1 if delivered <= promised else 0,
                                   "freight_cost": round(qty * rate, 2)})
 
     forecast = []
